@@ -29,7 +29,7 @@ export interface SfxModalResult {
   negativePrompt?: string;
   outputFormat?: string;
   loop?: boolean;
-  modelId?: "eleven_text_to_sound_v2";
+  modelId?: "eleven_text_to_sound_v2" | "eleven_text_to_sound_v3";
   /** Number of generations to create (1–10); user picks one when > 1. */
   variants?: number;
 }
@@ -43,6 +43,28 @@ export interface VoiceOnlyModalResult {
   cancelled?: boolean;
   voiceId?: string;
   voiceFilter?: VoiceFilterSelection;
+  modelId?: "eleven_multilingual_sts_v2" | "eleven_voice_changer_v2";
+  voiceChangerMode?: "speech" | "singing";
+  pitchShiftSemitones?: number;
+  accentStrength?: number;
+  targetAccent?:
+    | "american"
+    | "british"
+    | "australian"
+    | "canadian"
+    | "indian"
+    | "nigerian"
+    | "scottish"
+    | "south_african";
+  melodyStrength?: number;
+  cadenceStrength?: number;
+  removeBackgroundNoise?: boolean;
+}
+
+export interface TranscribeModalResult {
+  cancelled?: boolean;
+  addLocators?: boolean;
+  diarize?: boolean;
 }
 
 export type MusicPartMode = "full" | "instrumental" | "instrumentSolo" | "vocalSolo";
@@ -119,7 +141,7 @@ export interface DrumRackSfxModalResult {
   cancelled?: boolean;
   promptInfluence?: number;
   outputFormat?: string;
-  modelId?: "eleven_text_to_sound_v2";
+  modelId?: "eleven_text_to_sound_v2" | "eleven_text_to_sound_v3";
   /** Root C MIDI note (default 36 = C1). Used as sequential start or GM anchor. */
   startMidiNote?: number;
   /** Sequential pads from root C, or GM offsets by drum type. */

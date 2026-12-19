@@ -9,15 +9,15 @@
 
 Bring **ElevenLabs** API integration into **Ableton Live** — text-to-speech dialogue, sound effects generation, music generation, voice transformation, transcription, stem separation, voice cloning, batch processing, and more — directly from Live context menus.
 
-**Current release: [v0.8.1](CHANGELOG.md#v081)** · [Changelog](CHANGELOG.md) · [Contents](SUMMARY.md) · [License (GPL-3.0+)](LICENSE)
+**Current release: [v0.9.0](CHANGELOG.md#v090)** · [Changelog](CHANGELOG.md) · [Contents](SUMMARY.md) · [License (GPL-3.0+)](LICENSE)
 
 
 | Field                        | Value                                                         |
 | ---------------------------- | ------------------------------------------------------------- |
-| **Extension version**        | `0.8.1`                                                       |
+| **Extension version**        | `0.9.0`                                                       |
 | **Ableton Extensions API**   | `1.0.0` (`minimumApiVersion` in `manifest.json`)              |
-| **Ableton SDK**              | `@ableton-extensions/sdk` **1.0.0-beta.1**                    |
-| **ElevenLabs SDK**           | `@elevenlabs/elevenlabs-js` **^2.71.0**                       |
+| **Ableton SDK**              | `@ableton-extensions/sdk` **1.0.0-beta.2**                    |
+| **ElevenLabs SDK**           | `@elevenlabs/elevenlabs-js` **^2.85.0**                       |
 | **Live requirement**         | **Live 12.4.15 beta** or **Live 13.0 beta** (Centercode) with Extensions enabled |
 | **Node.js** (dev/build only) | **≥ 24.16.0** (the Live Extension Host itself runs Node 24.14.1) |
 
@@ -52,11 +52,11 @@ Right-click clips, tracks, slots, devices, or selections in Live to access Eleve
 
 | Category          | Actions                                                                                                              | Where                                              |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| **Generate**      | TTS (Flash v2.5 / Eleven v4 / Eleven v3), SFX, Music (v2.5 default, v2, v1 deprecated), Dialogue (v3 / v4), **Music inpainting** (extend, regenerate, loop, similar) | Clip slot, arrangement selection, audio clip |
+| **Generate**      | TTS (Flash v2.5 / Eleven v4 / Eleven v3), SFX v3 (v2 available), Music (v2.5 default, v2, v1 deprecated), Dialogue (v3 / v4), **Music inpainting** (extend, regenerate, loop, similar) | Clip slot, arrangement selection, audio clip |
 | **Batch**         | TTS to multiple session slots                                                                                        | Multi-selected clip slots                          |
-| **Transform**     | Voice changer, vocal isolation (arrangement + Session clips/slots)                                                   | Arrangement selection, audio clip, audio clip slot |
+| **Transform**     | Voice Changer v2 (speech/singing), vocal isolation                                                                   | Arrangement selection, audio clip, audio clip slot |
 | **Stems**         | Separate into 2 or 6 stems → new tracks                                                                              | Audio clip, arrangement selection                  |
-| **Transcribe**    | Scribe STT (text modal); optional arrangement locators                                                               | Audio clip, arrangement selection                  |
+| **Transcribe**    | Scribe v3 (text modal); optional speaker labels and arrangement locators                                              | Audio clip, arrangement selection                  |
 | **Lyrics → MIDI** | Scribe word timestamps → MIDI markers                                                                                | Audio clip, arrangement selection                  |
 | **Align lyrics**  | Forced alignment with your transcript → MIDI                                                                         | Audio clip, arrangement selection                  |
 | **Samples**       | TTS / SFX into Simpler                                                                                               | Simpler device                                     |
@@ -66,7 +66,7 @@ Right-click clips, tracks, slots, devices, or selections in Live to access Eleve
 | **Pronunciation** | Custom word pronunciation for TTS                                                                                    | Audio track (any)                                  |
 
 
-**v0.8.1** adds a Generate Music **Part** control: full music, an instrumental part, an instrument solo, or a vocal solo. Part modes lock the duration to one section. Spec: [docs/v0.8.1-features.md](docs/v0.8.1-features.md). **v0.8.0** added **Music v2.5** (default), **Eleven v4** for dialogue and text-to-speech, arrangement locators, clip names and colors, and voice-picker filters. It runs on **Live 12.4.15 beta** and **Live 13.0 beta**.
+**v0.9.0** updates the Ableton SDK to **1.0.0-beta.2**, defaults SFX to **v3**, Voice Changer to **v2**, and Scribe to **v3**, and uses Session clip duration for inpaint, lyric MIDI, stems, and isolation. Spec: [docs/v0.9.0-features.md](docs/v0.9.0-features.md). **v0.8.1** added a Generate Music **Part** control: full music, an instrumental part, an instrument solo, or a vocal solo. Part modes lock the duration to one section. **v0.8.0** added **Music v2.5** (default), **Eleven v4** for dialogue and text-to-speech, arrangement locators, clip names and colors, and voice-picker filters. It runs on **Live 12.4.15 beta** and **Live 13.0 beta**.
 
 **v0.5.0** Session **Isolate Voice** on audio clip slots and clips replaces the clip in place and preserves loop settings.
 
@@ -90,7 +90,8 @@ Right-click a **clip slot**, **arrangement selection**, or **Simpler** → **Gen
 | **Negative prompt**  | Optional terms to avoid; appended to the text prompt as an “Avoid: …” clause.                                                                                                      |
 | **Auto duration**    | On by default — omits length so the API guesses from the prompt (0.5–30 s).                                                                                                        |
 | **Quality**          | MP3 bitrates, PCM, or Opus. MP3 192 / PCM need Creator or Pro.                                                                                                                     |
-| **Seamless Loop**    | Enables loop generation (SFX v2).                                                                                                                                                  |
+| **Model**            | SFX v3 by default. SFX v2 remains available and is deprecated.                                                                                                                     |
+| **Seamless Loop**    | Enables loop generation.                                                                                                                                                           |
 
 
 Imported clips respect the loop toggle (Session clip **Loop** is set in Live when enabled).
@@ -135,7 +136,7 @@ Right-click a **Drum Rack** or a **MIDI clip slot** → **Generate Drum Rack SFX
 | **Duration + Auto** | Per-pad duration slider or API auto-duration (default on).                   |
 
 
-**Build entire drum kit** enables all 7 pads, presets types, and randomizes style phrases. **Root C** selects the anchor note (C-2 through C3, default C1). **Pad mapping** is **Sequential** (consecutive from root C) or **General MIDI** (GM offsets by drum type). **Kick key** and **Snare key** apply optional pitch character. **Overwrite occupied** replaces pads that already have samples. Uses **SFX v2** only. Missing Simplers are created automatically. Last pad layout (except enable state) is remembered in `elevenlabs-config.json`.
+**Build entire drum kit** enables all 7 pads, presets types, and randomizes style phrases. **Root C** selects the anchor note (C-2 through C3, default C1). **Pad mapping** is **Sequential** (consecutive from root C) or **General MIDI** (GM offsets by drum type). **Kick key** and **Snare key** apply optional pitch character. **Overwrite occupied** replaces pads that already have samples. Uses **SFX v3** by default, with SFX v2 still selectable. Missing Simplers are created automatically. Last pad layout (except enable state) is remembered in `elevenlabs-config.json`.
 
 Each enabled pad is a separate ElevenLabs API call (uses credits accordingly).
 
@@ -218,7 +219,7 @@ Some APIs require a **paid ElevenLabs plan** (e.g. **Music generation**, **stem 
 
 ### Install & run (pre-built `.ablx`)
 
-Download `elevenlabs-ableton-0.8.1.ablx` from a [GitHub Release](CHANGELOG.md) (or build locally — see [Package for release](#package-for-release)).
+Download `elevenlabs-ableton-0.9.0.ablx` from a [GitHub Release](CHANGELOG.md) (or build locally — see [Package for release](#package-for-release)).
 
 1. Open **Live → Preferences → Extensions**
 2. **Drag and drop** the `.ablx` onto the Extensions page
@@ -255,6 +256,7 @@ Temp audio before Live import is written under **`{storageDirectory}/.elevenlabs
 | **0.5.0** | Session voice isolation; SFX/Music modal UX; Live tempo sync; audio-slot guards; UI layout polish               |
 | **0.6.0** | Drum Rack SFX pad-slot modal; API key onboarding & management; MIDI clip slot drum entry                        |
 | **0.7.0** | Music inpainting: extend, regenerate section, seamless loop, generate similar                                   |
+| **0.9.0** | Ableton SDK 1.0.0-beta.2, SFX v3, Voice Changer v2, Scribe v3, Session clip duration |
 | **0.8.1** | Generate Music part control: full music, instrumental part, instrument solo, vocal solo |
 | **0.8.0** | Music v2.5, Eleven v4 speech and dialogue, arrangement locators, clip names and colors, voice filters, Live 12 and 13 beta support |
 
@@ -264,6 +266,14 @@ Full history: [CHANGELOG.md](CHANGELOG.md). Per-feature versions: `src/version.t
 ---
 
 ## Roadmap
+
+### Shipped (v0.9.0)
+
+- Ableton Extensions SDK and CLI 1.0.0-beta.2. Live API stays 1.0.0. Session View clip duration is reported correctly
+- `@elevenlabs/elevenlabs-js` 2.85.0, plus current 2.x-safe build tools
+- SFX v3 default, with SFX v2 still selectable
+- Voice Changer v2 with speech/singing controls, including audio clips and Session slots
+- Scribe v3 transcription, optional speaker labels, and Session clip length for MIDI, stems, inpaint, and isolation
 
 ### Shipped (v0.8.1)
 
@@ -315,7 +325,7 @@ Full history: [CHANGELOG.md](CHANGELOG.md). Per-feature versions: `src/version.t
 | Later    | User-edited music section plan |
 
 
-Details: [docs/roadmap.md](docs/roadmap.md) and [docs/v0.8.1-features.md](docs/v0.8.1-features.md).
+Details: [docs/roadmap.md](docs/roadmap.md) and [docs/v0.9.0-features.md](docs/v0.9.0-features.md).
 
 ---
 
@@ -365,12 +375,12 @@ Deeper context: [docs/project-context.md](docs/project-context.md), [../ABLETON-
 
 | Package                     | Version                        | Role                              |
 | --------------------------- | ------------------------------ | --------------------------------- |
-| `@ableton-extensions/sdk`   | `1.0.0-beta.1` (vendor `.tgz`) | Live object model, UI, resources. API stays `1.0.0`. |
-| `@ableton-extensions/cli`   | `1.0.0-beta.1` (vendor `.tgz`) | `ableton-extensions-cli package`; dev run via `scripts/start-dev.ts` |
-| `@elevenlabs/elevenlabs-js` | `^2.71.0`                      | ElevenLabs API (bundled)          |
-| `fflate`                    | `^0.8.3`                       | Stem separation ZIP extraction    |
+| `@ableton-extensions/sdk`   | `1.0.0-beta.2` (vendor `.tgz`) | Live object model, UI, resources. API stays `1.0.0`. |
+| `@ableton-extensions/cli`   | `1.0.0-beta.2` (vendor `.tgz`) | `ableton-extensions-cli package`; dev run via `scripts/start-dev.ts` |
+| `@elevenlabs/elevenlabs-js` | `^2.85.0`                      | ElevenLabs API (bundled)          |
+| `fflate`                    | `^0.8.4`                       | Stem separation ZIP extraction    |
 | `esbuild`                   | `0.28.2`                       | Production bundle                 |
-| `typescript`                | `^7.0.2`                       | Type-check (`skipLibCheck: true`) |
+| `typescript`                | `^7.1.2`                       | Type-check (`skipLibCheck: true`) |
 
 
 Ableton extensions docs: [ableton.github.io/extensions-sdk](https://ableton.github.io/extensions-sdk/)
@@ -399,8 +409,8 @@ Requires **Node.js ≥ 24.16.0** for building (`package.json` `engines`). The Ex
 `package.json` references local tarballs (not published to npm):
 
 ```text
-vendor/ableton-extensions-sdk-1.0.0-beta.1.tgz
-vendor/ableton-extensions-cli-1.0.0-beta.1.tgz
+vendor/ableton-extensions-sdk-1.0.0-beta.2.tgz
+vendor/ableton-extensions-cli-1.0.0-beta.2.tgz
 ```
 
 Obtain these from the [Ableton Extensions SDK](https://ableton.github.io/extensions-sdk/) release (or your SDK dev kit) and place them in `vendor/` before `npm install`. Without them, install will fail.
@@ -463,7 +473,7 @@ npm run package
 1. Open **Live 12.4.15 beta** or **Live 13.0 beta**
 2. Preferences → **Extensions** → enable **Developer Mode**
 3. Run `npm start`, `npm run start:12`, or `npm run start:13` so Live loads the extension
-4. Confirm in the Extension Host console: `[elevenlabs-ableton] v0.8.1 active`
+4. Confirm in the Extension Host console: `[elevenlabs-ableton] v0.9.0 active`
 
 ---
 
@@ -474,10 +484,10 @@ From the project root, with **Node.js ≥ 24.16.0** and `vendor/*.tgz` SDK packa
 ```bash
 npm install
 npm run check:api          # optional — needs ELEVENLABS_API_KEY
-npm run package            # production build + elevenlabs-ableton-0.8.1.ablx
+npm run package            # production build + elevenlabs-ableton-0.9.0.ablx
 ```
 
-`npm run package` runs `npm run build` first (type-check, esbuild bundle, post-build checks), then `ableton-extensions-cli package`. The `.ablx` file is written next to the project (gitignored). Attach it to a GitHub Release and update release notes from [CHANGELOG.md](CHANGELOG.md#v081).
+`npm run package` runs `npm run build` first (type-check, esbuild bundle, post-build checks), then `ableton-extensions-cli package`. The `.ablx` file is written next to the project (gitignored). Attach it to a GitHub Release and update release notes from [CHANGELOG.md](CHANGELOG.md#v090).
 
 Manual steps before tagging: align versions in `src/version.ts`, `manifest.json`, and `package.json`; run [docs/pre-release-checklist.md](docs/pre-release-checklist.md).
 
@@ -547,11 +557,12 @@ See [docs/pre-release-checklist.md](docs/pre-release-checklist.md) and [docs/roa
 
 | Document                                                               | Audience                           |
 | ---------------------------------------------------------------------- | ---------------------------------- |
-| [CHANGELOG.md](CHANGELOG.md)                                           | Release notes (v0.1.0 → v0.8.1)    |
+| [CHANGELOG.md](CHANGELOG.md)                                           | Release notes (v0.1.0 → v0.9.0)    |
 | [SUMMARY.md](SUMMARY.md)                                               | Table of contents for this README  |
 | [LICENSE](LICENSE)                                                     | GPL-3.0-or-later terms             |
 | [docs/roadmap.md](docs/roadmap.md)                                     | Planned features                   |
-| [docs/v0.8.1-features.md](docs/v0.8.1-features.md)                     | Current feature spec               |
+| [docs/v0.9.0-features.md](docs/v0.9.0-features.md)                     | Current feature spec               |
+| [docs/v0.8.1-features.md](docs/v0.8.1-features.md)                     | v0.8.1 feature spec                |
 | [docs/v0.8.0-features.md](docs/v0.8.0-features.md)                     | v0.8.0 feature spec                |
 | [docs/v0.6.0-features.md](docs/v0.6.0-features.md)                     | v0.6.0 Drum Rack and API key spec  |
 | [docs/v0.5.0-features.md](docs/v0.5.0-features.md)                     | v0.5.0 feature spec                |

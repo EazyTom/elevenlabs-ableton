@@ -216,7 +216,7 @@ function argFor(commandId) {
   }
   if (
     commandId.includes("Arrangement")
-    || commandId.includes("voiceChanger")
+    || (commandId.includes("voiceChanger") && !commandId.includes("Clip"))
     || (commandId.includes("vocalIsolation") && !commandId.includes("Clip"))
   ) {
     return {

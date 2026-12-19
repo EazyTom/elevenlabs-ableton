@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ElevenLabs Voice</title>
+  <title>ElevenLabs Voice Changer</title>
   <script>
     function doSendMessage(message) {
       if (window.webkit?.messageHandlers?.live) {
@@ -17,24 +17,66 @@
       doSendMessage({ method: "close_and_send", params: [JSON.stringify(result)] });
     }
 
+    function sliderValue(id, scale) {
+      return parseInt(document.getElementById(id).value, 10) / scale;
+    }
+
+    function updateSliderLabel(id, labelId, scale, suffix) {
+      document.getElementById(labelId).textContent = sliderValue(id, scale).toFixed(scale === 1 ? 0 : 1) + (suffix || "");
+    }
+
+    function syncVoiceChangerUi() {
+      const v2 = document.getElementById("modelId").value === "eleven_voice_changer_v2";
+      const singing = document.getElementById("voiceChangerMode").value === "singing";
+      document.getElementById("v2Controls").hidden = !v2;
+      document.getElementById("speechControls").hidden = !v2 || singing;
+      document.getElementById("singingControls").hidden = !v2 || !singing;
+    }
+
     function submit() {
       const voiceId = document.getElementById("voiceId").value.trim()
         || document.getElementById("voiceSelect").value.trim();
       if (!voiceId) return;
+      const targetAccent = document.getElementById("targetAccent").value;
       closeWithResult({
         cancelled: false,
         voiceId,
         voiceFilter: typeof voiceFilterState === "function" ? voiceFilterState() : undefined,
+        modelId: document.getElementById("modelId").value,
+        voiceChangerMode: document.getElementById("voiceChangerMode").value,
+        pitchShiftSemitones: parseInt(document.getElementById("pitchShift").value, 10),
+        accentStrength: sliderValue("accentStrength", 10),
+        targetAccent: targetAccent || undefined,
+        melodyStrength: sliderValue("melodyStrength", 10),
+        cadenceStrength: sliderValue("cadenceStrength", 10),
+        removeBackgroundNoise: document.getElementById("removeBackgroundNoise").checked,
       });
     }
 
     document.addEventListener("DOMContentLoaded", () => {
       document.getElementById("voiceId").focus();
+      document.getElementById("modelId").addEventListener("change", syncVoiceChangerUi);
+      document.getElementById("voiceChangerMode").addEventListener("change", syncVoiceChangerUi);
+      document.getElementById("pitchShift").addEventListener("input", () => updateSliderLabel("pitchShift", "pitchShiftValue", 1, " st"));
+      document.getElementById("accentStrength").addEventListener("input", () => updateSliderLabel("accentStrength", "accentStrengthValue", 10));
+      document.getElementById("melodyStrength").addEventListener("input", () => updateSliderLabel("melodyStrength", "melodyStrengthValue", 10));
+      document.getElementById("cadenceStrength").addEventListener("input", () => updateSliderLabel("cadenceStrength", "cadenceStrengthValue", 10));
+      updateSliderLabel("pitchShift", "pitchShiftValue", 1, " st");
+      updateSliderLabel("accentStrength", "accentStrengthValue", 10);
+      updateSliderLabel("melodyStrength", "melodyStrengthValue", 10);
+      updateSliderLabel("cadenceStrength", "cadenceStrengthValue", 10);
+      syncVoiceChangerUi();
       document.addEventListener("keydown", (e) => {
         if (e.key === "Escape") closeWithResult({ cancelled: true });
       });
     });
   </script>
+  <style>
+    body { gap: 0.65em; overflow-y: auto; }
+    .slider-value { min-width: 3.5em; color: var(--c-accent-secondary); }
+    .control-label { min-width: 7.5em; flex-shrink: 0; }
+    .hint { font-size: 0.95em; }
+  </style>
 </head>
 <body>
   <p>Select the target ElevenLabs voice for speech-to-speech conversion.</p>
@@ -45,6 +87,66 @@
 
   <label for="voiceId">Voice ID (override)</label>
   <input id="voiceId" type="text" placeholder="Optional custom ID" />
+
+  <label for="modelId">Model</label>
+  <select id="modelId">
+    <option value="eleven_voice_changer_v2" selected>Voice Changer v2 (default)</option>
+    <option value="eleven_multilingual_sts_v2">Voice Changer v1 Multilingual</option>
+  </select>
+
+  <div id="v2Controls">
+    <label for="voiceChangerMode">Mode</label>
+    <select id="voiceChangerMode">
+      <option value="speech" selected>Speech</option>
+      <option value="singing">Singing</option>
+    </select>
+
+    <label class="tempo-row">
+      <span class="control-label">Accent strength</span>
+      <input id="accentStrength" type="range" min="0" max="10" step="1" value="0" />
+      <span id="accentStrengthValue" class="slider-value">0.0</span>
+    </label>
+
+    <label for="targetAccent">Target accent</label>
+    <select id="targetAccent">
+      <option value="" selected>Voice default</option>
+      <option value="american">American</option>
+      <option value="british">British</option>
+      <option value="australian">Australian</option>
+      <option value="canadian">Canadian</option>
+      <option value="indian">Indian</option>
+      <option value="nigerian">Nigerian</option>
+      <option value="scottish">Scottish</option>
+      <option value="south_african">South African</option>
+    </select>
+
+    <div id="speechControls">
+      <label class="tempo-row">
+        <span class="control-label">Melody</span>
+        <input id="melodyStrength" type="range" min="0" max="10" step="1" value="0" />
+        <span id="melodyStrengthValue" class="slider-value">0.0</span>
+      </label>
+      <label class="tempo-row">
+        <span class="control-label">Cadence</span>
+        <input id="cadenceStrength" type="range" min="0" max="10" step="1" value="0" />
+        <span id="cadenceStrengthValue" class="slider-value">0.0</span>
+      </label>
+    </div>
+
+    <div id="singingControls" hidden>
+      <label class="tempo-row">
+        <span class="control-label">Pitch shift</span>
+        <input id="pitchShift" type="range" min="-24" max="24" step="1" value="0" />
+        <span id="pitchShiftValue" class="slider-value">0 st</span>
+      </label>
+      <p class="hint">Singing keeps the source melody. Copyrighted songs can be rejected by the API.</p>
+    </div>
+  </div>
+
+  <label class="checkbox">
+    <input id="removeBackgroundNoise" type="checkbox" />
+    Remove background noise
+  </label>
 
   <div class="buttons">
     <button type="button" onclick='closeWithResult({ cancelled: true })'>Cancel</button>

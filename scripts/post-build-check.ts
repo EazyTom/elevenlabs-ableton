@@ -62,12 +62,16 @@ import {
   ELEVEN_V4_MODEL_ID,
   generateDialogue,
   generateDialogueWithTimestamps,
+  formatTranscriptText,
   generateSfx,
   generateTts,
   listVoices,
+  parseSfxModelId,
+  parseVoiceChangerModelId,
   resolveApiKey,
   transcribeAudio,
 } from "../src/elevenlabs-client.js";
+import { clipSpan } from "../src/clip-span.js";
 import { timedWordsToLyricNotes } from "../src/midi-io.js";
 import { EXTENSION_VERSION } from "../src/version.js";
 import { extractZipArchive, stemVolumeLevel } from "../src/zip-io.js";
@@ -137,6 +141,9 @@ async function checkBundle(): Promise<void> {
     "--c-accent-secondary",
     "music_v2_5",
     "createCuePoint",
+    "eleven_text_to_sound_v3",
+    "eleven_voice_changer_v2",
+    "scribe_v3",
   ];
   for (const marker of markers) {
     if (!bundle!.includes(marker)) {
@@ -306,6 +313,26 @@ function checkPureFunctions(): void {
     fail("sfx-prompt", "randomizer or avoid clause failed");
   }
   pass("sfx-prompt", "randomizer, loop suffix, negative terms");
+
+  const speakerText = formatTranscriptText("hello there hi", [
+    { text: "hello", type: "word", speakerId: "speaker_0" },
+    { text: "there", type: "word", speakerId: "speaker_0" },
+    { text: "hi", type: "word", speakerId: "speaker_1" },
+  ], true);
+  const sessionSpan = clipSpan({ startTime: 0, endTime: 8, duration: 8 });
+  const recoveredSpan = clipSpan({ startTime: 4, endTime: 12, duration: 0 });
+  if (
+    parseSfxModelId(undefined) !== "eleven_text_to_sound_v3" ||
+    parseSfxModelId("eleven_text_to_sound_v2") !== "eleven_text_to_sound_v2" ||
+    parseVoiceChangerModelId(undefined) !== "eleven_voice_changer_v2" ||
+    speakerText !== "Speaker 0: hello there\nSpeaker 1: hi" ||
+    sessionSpan?.duration !== 8 ||
+    recoveredSpan?.duration !== 8 ||
+    clipSpan({ startTime: 0, endTime: 0, duration: 0 }) !== null
+  ) {
+    fail("model-defaults", "SFX/voice/Scribe defaults, speaker labels, or clip span failed");
+  }
+  pass("model-defaults", "SFX v3, Voice Changer v2, speaker labels, clip span");
 
   if (
     parseAudioOutputFormat("pcm_44100") !== "pcm_44100" ||

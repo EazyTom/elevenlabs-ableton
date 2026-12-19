@@ -63,7 +63,7 @@
         negativePrompt: document.getElementById("negativePrompt").value.trim() || undefined,
         outputFormat: document.getElementById("outputFormat").value,
         loop: document.getElementById("loop").checked,
-        modelId: "eleven_text_to_sound_v2",
+        modelId: document.getElementById("modelId").value,
         variants: Number.isFinite(variants) ? variants : 1,
       });
     }
@@ -117,6 +117,14 @@
   <label for="negativePrompt">Negative prompt (optional)</label>
   <textarea id="negativePrompt" placeholder="Terms to avoid — distortion, vocals, harsh highs…"></textarea>
 
+  <label class="select-row" for="modelId">
+    <span class="control-label">Model</span>
+    <select id="modelId">
+      <option value="eleven_text_to_sound_v3" selected>SFX v3 (default)</option>
+      <option value="eleven_text_to_sound_v2">SFX v2 (deprecated)</option>
+    </select>
+  </label>
+
   <label class="select-row" for="outputFormat">
     <span class="control-label">Quality</span>
     <select id="outputFormat">
@@ -159,7 +167,7 @@
     <input id="loop" type="checkbox" />
     Seamless Loop
   </label>
-  <p class="hint loop-hint">For loops, try 2–8 seconds duration. Session variants load into this slot and the slots below.</p>
+  <p class="hint loop-hint">SFX v3 is the default. For loops, try 2–8 seconds duration. Session variants load into this slot and the slots below.</p>
   <p class="hint quality-hint">MP3 192 kbps and PCM formats require a higher ElevenLabs plan (Creator or Pro).</p>
 
   <div class="buttons">

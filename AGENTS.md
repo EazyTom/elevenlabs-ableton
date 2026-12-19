@@ -25,9 +25,9 @@ This project uses the **BMad Method** for planning and implementation.
 
 ## Current release
 
-**Current release: v0.8.1** — Generate Music part control (full music, instrumental part, instrument solo, vocal solo).
+**Current release: v0.9.0** — Ableton SDK 1.0.0-beta.2, SFX v3, Voice Changer v2, Scribe v3, and Session clip duration.
 
-Feature spec: [docs/v0.8.1-features.md](docs/v0.8.1-features.md). Still planned: [docs/roadmap.md](docs/roadmap.md).
+Feature spec: [docs/v0.9.0-features.md](docs/v0.9.0-features.md). Still planned: [docs/roadmap.md](docs/roadmap.md).
 
 Before tagging a release, run `npm run smoke` locally. That command does not start or connect to Live. GitHub CI does not run on push or pull request.
 
@@ -237,7 +237,7 @@ For each **enabled** pad in `modal.pads`:
 
 1. `midiNote = drumPadMidiNote(padIndex, startNote, padMappingMode, pad.type)`
 2. Skip if occupied and `!overwriteOccupied` (track in `skipped[]`, `showResult` summary)
-3. `resolveDrumPadPrompt` → `generateSfx` (SFX v2 only) with per-pad `autoDuration` / `durationSeconds`
+3. `resolveDrumPadPrompt` → `generateSfx` (SFX v3 default, v2 selectable) with per-pad `autoDuration` / `durationSeconds`
 4. `loadSfxToDrumPad` → creates chain + Simpler if missing
 
 **Removed code (do not reintroduce):** `listPadsWithSimpler`, `generateDrumRackVariants`, auto-load variants, single-pad Simpler requirement.
@@ -381,7 +381,8 @@ To retheme: change `ACTIVE_UI_THEME` in `ui-theme.ts` (or add a preset to `UI_TH
 |-----|----------|
 | [README.md](README.md) | User setup, storage dir, `.ablx` install |
 | [docs/roadmap.md](docs/roadmap.md) | Shipped + planned scope |
-| [docs/v0.8.1-features.md](docs/v0.8.1-features.md) | Current release: music part control |
+| [docs/v0.9.0-features.md](docs/v0.9.0-features.md) | Current release: SFX v3, Voice Changer v2, Scribe v3 |
+| [docs/v0.8.1-features.md](docs/v0.8.1-features.md) | Music part control |
 | [docs/v0.8.0-features.md](docs/v0.8.0-features.md) | Music v2.5, Eleven v4, locators, voice filters |
 | [docs/v0.6.0-features.md](docs/v0.6.0-features.md) | Drum Rack SFX pad-slot + API key (v0.6.0) |
 | [docs/pre-release-checklist.md](docs/pre-release-checklist.md) | Before tagging a release |

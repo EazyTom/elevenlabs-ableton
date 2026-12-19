@@ -6,6 +6,22 @@ Extension release version is defined in `src/version.ts` (`EXTENSION_VERSION`) a
 
 Feature-level versions are tracked in `FEATURE_VERSIONS` inside `src/version.ts` for incremental capability tracking.
 
+<a id="v090"></a>
+
+## [0.9.0] — 2026-12-18
+
+### Added
+
+- **SFX v3** — Generate SFX, Simpler SFX, and Drum Rack SFX default to `eleven_text_to_sound_v3`. SFX v2 stays available and is marked deprecated.
+- **Voice Changer v2** — Change Voice defaults to `eleven_voice_changer_v2`, with speech or singing mode, accent, melody, cadence, and singing pitch shift. The action is also on audio clips and Session clip slots.
+- **Scribe v3** — Transcribe and lyric MIDI use `scribe_v3`. Transcribe can label speakers.
+
+### Changed
+
+- **Ableton SDK** — `@ableton-extensions/sdk` and `@ableton-extensions/cli` 1.0.0-beta.2. The Live API stays `1.0.0`. Session View `Clip.duration` is now reported correctly.
+- **Session clip length** — Inpaint, lyric MIDI, stem placement, isolation take lanes, and clip voice change use the clip span. A clip with no usable duration stops with an error.
+- **Dependencies** — `@elevenlabs/elevenlabs-js` ^2.85.0 (still 2.x), `fflate` ^0.8.4, `@types/node` ^24.19.5, `tsx` ^4.23.16, TypeScript ^7.1.2, Vite ^8.4.4. `esbuild` stays 0.28.2. Transitive `ws` is 8.23.4.
+
 <a id="v081"></a>
 
 ## [0.8.1] — 2026-10-23

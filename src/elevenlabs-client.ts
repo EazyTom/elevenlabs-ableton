@@ -24,8 +24,12 @@ export const DEFAULT_VOICE_ID = "JBFqnCBsd6RMkjVDRZzb";
 export const DEFAULT_MODEL_ID = "eleven_flash_v2_5";
 export const ELEVEN_V3_MODEL_ID = "eleven_v3";
 export const ELEVEN_V4_MODEL_ID = "eleven_v4";
-export const STS_MODEL_ID = "eleven_multilingual_sts_v2";
-export const STT_MODEL_ID = "scribe_v2";
+export const STS_MODEL_V1 = "eleven_multilingual_sts_v2";
+export const STS_MODEL_V2 = "eleven_voice_changer_v2";
+export const STS_MODEL_ID = STS_MODEL_V2;
+export type VoiceChangerModelId = typeof STS_MODEL_V1 | typeof STS_MODEL_V2;
+export const STT_MODEL_V2 = "scribe_v2";
+export const STT_MODEL_ID = "scribe_v3";
 
 export interface PronunciationLocator {
   pronunciationDictionaryId: string;
@@ -68,7 +72,34 @@ function buildTtsVoiceSettings(request: TtsRequest) {
 }
 
 export const SFX_MODEL_V2 = "eleven_text_to_sound_v2";
-export type SfxModelId = typeof SFX_MODEL_V2;
+export const SFX_MODEL_V3 = "eleven_text_to_sound_v3";
+export const DEFAULT_SFX_MODEL = SFX_MODEL_V3;
+export type SfxModelId = typeof SFX_MODEL_V2 | typeof SFX_MODEL_V3;
+
+export function parseSfxModelId(value: unknown): SfxModelId {
+  return value === SFX_MODEL_V2 ? SFX_MODEL_V2 : SFX_MODEL_V3;
+}
+
+export function parseVoiceChangerModelId(value: unknown): VoiceChangerModelId {
+  return value === STS_MODEL_V1 ? STS_MODEL_V1 : STS_MODEL_V2;
+}
+
+const TARGET_ACCENTS = [
+  "american",
+  "british",
+  "australian",
+  "canadian",
+  "indian",
+  "nigerian",
+  "scottish",
+  "south_african",
+] as const;
+
+export function parseTargetAccent(value: unknown): VoiceChangerOptions["targetAccent"] | undefined {
+  return TARGET_ACCENTS.includes(value as (typeof TARGET_ACCENTS)[number])
+    ? (value as VoiceChangerOptions["targetAccent"])
+    : undefined;
+}
 
 export interface SfxRequest {
   text: string;
@@ -142,6 +173,30 @@ export interface TranscribedWord {
   start?: number;
   end?: number;
   type: string;
+  speakerId?: string;
+}
+
+export interface TranscribeOptions {
+  diarize?: boolean;
+}
+
+export interface VoiceChangerOptions {
+  modelId?: VoiceChangerModelId;
+  voiceChangerMode?: "speech" | "singing";
+  pitchShiftSemitones?: number;
+  accentStrength?: number;
+  targetAccent?:
+    | "american"
+    | "british"
+    | "australian"
+    | "canadian"
+    | "indian"
+    | "nigerian"
+    | "scottish"
+    | "south_african";
+  melodyStrength?: number;
+  cadenceStrength?: number;
+  removeBackgroundNoise?: boolean;
 }
 
 export interface AlignedWord {
@@ -358,7 +413,7 @@ export async function generateSfx(client: ElevenLabsClient, request: SfxRequest)
     durationSeconds: request.autoDuration ? undefined : request.durationSeconds,
     promptInfluence: request.promptInfluence ?? 0.3,
     loop: request.loop ?? false,
-    modelId: SFX_MODEL_V2,
+    modelId: parseSfxModelId(request.modelId),
     outputFormat: request.outputFormat ?? DEFAULT_AUDIO_OUTPUT_FORMAT,
   });
   return streamToBytes(stream);
@@ -469,11 +524,25 @@ export async function convertVoice(
   client: ElevenLabsClient,
   audioPath: string,
   voiceId: string,
+  options?: VoiceChangerOptions,
 ): Promise<Uint8Array> {
+  const modelId = parseVoiceChangerModelId(options?.modelId);
+  const singing = options?.voiceChangerMode === "singing";
   const stream = await client.speechToSpeech.convert(voiceId, {
     audio: createReadStream(audioPath),
-    modelId: STS_MODEL_ID,
+    modelId,
     outputFormat: "mp3_44100_128",
+    removeBackgroundNoise: options?.removeBackgroundNoise,
+    ...(modelId === STS_MODEL_V2
+      ? {
+          voiceChangerMode: singing ? "singing" : "speech",
+          pitchShiftSemitones: singing ? options?.pitchShiftSemitones : undefined,
+          accentStrength: options?.accentStrength,
+          targetAccent: options?.targetAccent,
+          melodyStrength: singing ? undefined : options?.melodyStrength,
+          cadenceStrength: singing ? undefined : options?.cadenceStrength,
+        }
+      : {}),
   });
   return streamToBytes(stream);
 }
@@ -589,32 +658,72 @@ export async function generateDialogueWithTimestamps(
   };
 }
 
+function mapTranscribedWord(word: {
+  text: string;
+  start?: number;
+  end?: number;
+  type: string;
+  speakerId?: string;
+}): TranscribedWord {
+  return {
+    text: word.text,
+    start: word.start,
+    end: word.end,
+    type: word.type,
+    speakerId: word.speakerId,
+  };
+}
+
+export function formatTranscriptText(
+  text: string,
+  words: TranscribedWord[],
+  diarize = false,
+): string {
+  if (!diarize) return text;
+  const lines: string[] = [];
+  let speaker = "";
+  let buffer: string[] = [];
+  const flush = () => {
+    if (!buffer.length) return;
+    const label = speaker ? speaker.replace(/^speaker_/, "Speaker ") : "Speaker";
+    lines.push(`${label}: ${buffer.join(" ").replace(/\s+/g, " ").trim()}`);
+    buffer = [];
+  };
+  for (const word of words) {
+    if (word.type !== "word" || !word.text.trim()) continue;
+    const nextSpeaker = word.speakerId ?? "";
+    if (buffer.length && nextSpeaker !== speaker) flush();
+    speaker = nextSpeaker;
+    buffer.push(word.text.trim());
+  }
+  flush();
+  return lines.length ? lines.join("\n") : text;
+}
+
 export async function transcribeAudio(
   client: ElevenLabsClient,
   audioPath: string,
+  options?: TranscribeOptions,
 ): Promise<string> {
-  const { text } = await transcribeWithWords(client, audioPath);
-  return text;
+  const { text, words } = await transcribeWithWords(client, audioPath, options);
+  return formatTranscriptText(text, words, options?.diarize === true);
 }
 
 export async function transcribeWithWords(
   client: ElevenLabsClient,
   audioPath: string,
+  options?: TranscribeOptions,
 ): Promise<{ text: string; words: TranscribedWord[] }> {
   const response = await client.speechToText.convert({
     modelId: STT_MODEL_ID,
     file: createReadStream(audioPath),
-    diarize: false,
+    diarize: options?.diarize === true,
     tagAudioEvents: true,
+    numbersFormat: "digits",
   });
 
   if ("words" in response && Array.isArray(response.words)) {
-    const words: TranscribedWord[] = response.words.map((w) => ({
-      text: w.text,
-      start: w.start,
-      end: w.end,
-      type: w.type,
-    }));
+    const words: TranscribedWord[] = response.words.map(mapTranscribedWord);
     const text =
       typeof response.text === "string"
         ? response.text
@@ -625,12 +734,7 @@ export async function transcribeWithWords(
   if ("transcripts" in response && Array.isArray(response.transcripts)) {
     const first = response.transcripts[0];
     if (first && "words" in first && Array.isArray(first.words)) {
-      const words: TranscribedWord[] = first.words.map((w: { text: string; start?: number; end?: number; type: string }) => ({
-        text: w.text,
-        start: w.start,
-        end: w.end,
-        type: w.type,
-      }));
+      const words: TranscribedWord[] = first.words.map(mapTranscribedWord);
       const text = typeof first.text === "string" ? first.text : words.map((w) => w.text).join(" ");
       return { text, words };
     }

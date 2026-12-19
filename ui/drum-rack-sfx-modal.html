@@ -184,7 +184,7 @@
         overwriteOccupied: document.getElementById("overwriteOccupied").checked,
         promptInfluence: influenceFromSlider(),
         outputFormat: document.getElementById("outputFormat").value,
-        modelId: "eleven_text_to_sound_v2",
+        modelId: document.getElementById("modelId").value,
       });
     }
 
@@ -316,6 +316,12 @@
   </div>
 
   <div class="stack-column">
+    <label for="modelId">Model
+      <select id="modelId">
+        <option value="eleven_text_to_sound_v3" selected>SFX v3 (default)</option>
+        <option value="eleven_text_to_sound_v2">SFX v2 (deprecated)</option>
+      </select>
+    </label>
     <label for="outputFormat">Quality
       <select id="outputFormat">
         <option value="mp3_44100_128" selected>MP3 128 kbps (default)</option>

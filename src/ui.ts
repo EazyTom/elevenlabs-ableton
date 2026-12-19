@@ -44,7 +44,7 @@ import {
   DRUM_PITCH_KEY_OPTIONS,
 } from "./drum-kit.js";
 import { parseAudioOutputFormat, parseMusicOutputFormat } from "./audio-output-formats.js";
-import { SFX_MODEL_V2 } from "./elevenlabs-client.js";
+import { parseSfxModelId, parseTargetAccent, parseVoiceChangerModelId } from "./elevenlabs-client.js";
 import { clampMusicLengthMs } from "./music-length.js";
 import { buildMusicPromptRandomizerScript, musicForceInstrumental, parseMusicPartMode } from "./music-prompt.js";
 import { clampMusicVariants } from "./music-variants.js";
@@ -61,6 +61,7 @@ import {
 } from "./storage.js";
 import type {
   AlignLyricsModalResult,
+  TranscribeModalResult,
   ApiKeyModalResult,
   CloneVoiceModalResult,
   DialogueModalResult,
@@ -216,7 +217,7 @@ function normalizeDrumRackSfxModalResult(parsed: DrumRackSfxModalResult): DrumRa
     overwriteOccupied: parsed.overwriteOccupied ?? false,
     kickKey: kickKey || undefined,
     snareKey: snareKey || undefined,
-    modelId: SFX_MODEL_V2,
+    modelId: parseSfxModelId(parsed.modelId),
     outputFormat: parseAudioOutputFormat(parsed.outputFormat),
     promptInfluence: parsed.promptInfluence ?? 0.3,
   };
@@ -554,7 +555,7 @@ function normalizeSfxModalResult(parsed: SfxModalResult): SfxModalResult {
     autoDuration,
     durationSeconds: autoDuration ? undefined : parsed.durationSeconds,
     variants: clampSfxVariants(parsed.variants),
-    modelId: SFX_MODEL_V2,
+    modelId: parseSfxModelId(parsed.modelId),
     outputFormat: parseAudioOutputFormat(parsed.outputFormat),
     promptInfluence: parsed.promptInfluence ?? 0.3,
   };
@@ -619,26 +620,40 @@ async function withVoiceFilter(context: ExtensionContext, template: string, voic
   return template.replace("{{VOICE_FILTER}}", buildVoiceFilterHtml(voices, config.voiceFilter));
 }
 
-const locatorOptionHtml = `<!DOCTYPE html><html><head><meta charset="UTF-8" />
+function transcribeOptionHtml(includeLocators: boolean): string {
+  const locatorRow = includeLocators
+    ? `<label class="checkbox"><input id="addLocators" type="checkbox" /> Add arrangement locators</label>`
+    : "";
+  return `<!DOCTYPE html><html><head><meta charset="UTF-8" />
 <script>
 function doSendMessage(message){ if(window.webkit?.messageHandlers?.live) window.webkit.messageHandlers.live.postMessage(message); else if(window.chrome?.webview) window.chrome.webview.postMessage(message); }
 function closeWithResult(result){ doSendMessage({ method:"close_and_send", params:[JSON.stringify(result)] }); }
 </script></head><body>
-<label class="checkbox"><input id="addLocators" type="checkbox" /> Add arrangement locators</label>
+${locatorRow}
+<label class="checkbox"><input id="diarize" type="checkbox" /> Label speakers</label>
 <div class="buttons">
-<button type="button" onclick="closeWithResult({cancelled:true})">Skip</button>
-<button type="button" class="primary" onclick="closeWithResult({cancelled:false, addLocators:document.getElementById('addLocators').checked})">Continue</button>
+<button type="button" onclick="closeWithResult({cancelled:true})">Cancel</button>
+<button type="button" class="primary" onclick="closeWithResult({cancelled:false, addLocators:document.getElementById('addLocators')?.checked === true, diarize:document.getElementById('diarize').checked})">Continue</button>
 </div></body></html>`;
+}
+
+export async function promptTranscribeOptions(
+  context: ExtensionContext,
+  includeLocators: boolean,
+): Promise<TranscribeModalResult | null> {
+  const parsed = await showModal<TranscribeModalResult>(
+    context,
+    transcribeOptionHtml(includeLocators),
+    380,
+    includeLocators ? 180 : 150,
+    includeLocators ? "Transcribe options" : "Transcribe",
+  );
+  return parsed.cancelled ? null : parsed;
+}
 
 export async function promptAddLocators(context: ExtensionContext): Promise<boolean | null> {
-  const parsed = await showModal<{ cancelled?: boolean; addLocators?: boolean }>(
-    context,
-    locatorOptionHtml,
-    360,
-    140,
-    "Arrangement locators",
-  );
-  return parsed.cancelled ? null : parsed.addLocators === true;
+  const parsed = await promptTranscribeOptions(context, true);
+  return parsed ? parsed.addLocators === true : null;
 }
 
 export async function promptTts(context: ExtensionContext): Promise<TextVoiceModalResult | null> {
@@ -661,7 +676,7 @@ export async function promptSfx(context: ExtensionContext): Promise<SfxModalResu
     context,
     prepareSfxModalHtml(sfxModalHtml),
     420,
-    640,
+    700,
     "Generate Sound Effects",
   );
   if (parsed.cancelled || !parsed.text?.trim()) return null;
@@ -730,13 +745,31 @@ export async function promptVoice(context: ExtensionContext): Promise<VoiceOnlyM
   const parsed = await showModal<VoiceOnlyModalResult>(
     context,
     html,
-    460,
-    420,
-    "Voice selection",
+    480,
+    720,
+    "Voice changer",
   );
   if (parsed.cancelled || !parsed.voiceId?.trim()) return null;
   await rememberVoiceFilter(context, parsed.voiceFilter);
-  return parsed;
+  const modelId = parseVoiceChangerModelId(parsed.modelId);
+  const singing = parsed.voiceChangerMode === "singing";
+  return {
+    ...parsed,
+    modelId,
+    voiceChangerMode: singing ? "singing" : "speech",
+    pitchShiftSemitones: clampNumber(parsed.pitchShiftSemitones, -24, 24, 0),
+    accentStrength: clampNumber(parsed.accentStrength, 0, 1, 0),
+    melodyStrength: clampNumber(parsed.melodyStrength, 0, 1, 0),
+    cadenceStrength: clampNumber(parsed.cadenceStrength, 0, 1, 0),
+    targetAccent: parseTargetAccent(parsed.targetAccent),
+    removeBackgroundNoise: parsed.removeBackgroundNoise === true,
+  };
+}
+
+function clampNumber(value: unknown, min: number, max: number, fallback: number): number {
+  const numeric = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(numeric)) return fallback;
+  return Math.min(max, Math.max(min, numeric));
 }
 
 export async function promptDialogue(context: ExtensionContext): Promise<DialogueModalResult | null> {
@@ -776,7 +809,7 @@ export async function promptDrumRackSfx(
     context,
     html,
     520,
-    920,
+    980,
     "Drum Rack SFX",
   );
   if (parsed.cancelled) return null;

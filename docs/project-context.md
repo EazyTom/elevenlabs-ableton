@@ -8,10 +8,10 @@ Ableton Live **extension** (not a standalone app) that calls **ElevenLabs** APIs
 
 | Item | Value |
 |------|-------|
-| **Release** | `0.8.1` (`src/version.ts`) |
+| **Release** | `0.9.0` (`src/version.ts`) |
 | **Live** | 12.4.15 beta or 13.0 beta + Developer Mode. Retail 12.4.x has no Extension Host. Both hosts run Node 24.14.1. |
-| **Ableton SDK** | `@ableton-extensions/sdk` 1.0.0-beta.1, API `"1.0.0"` |
-| **ElevenLabs SDK** | `@elevenlabs/elevenlabs-js` ^2.71.0, bundled via esbuild |
+| **Ableton SDK** | `@ableton-extensions/sdk` 1.0.0-beta.2, API `"1.0.0"` |
+| **ElevenLabs SDK** | `@elevenlabs/elevenlabs-js` ^2.85.0, bundled via esbuild |
 | **Entry** | `dist/extension.js` (CJS bundle ~5.2 MB) |
 
 ## Dev commands
@@ -31,7 +31,8 @@ npm run smoke          # build + fake host + API. Does not open Live
 |--------|------|
 | `extension.ts` | `activate()`, commands, context menus |
 | `version.ts` | `EXTENSION_VERSION`, `FEATURE_VERSIONS` |
-| `elevenlabs-client.ts` | API wrappers (TTS, SFX, music v2.5, inpaint, STS, STT, dialogue v4, voices) |
+| `elevenlabs-client.ts` | API wrappers (TTS, SFX v3, music v2.5, inpaint, Voice Changer v2, Scribe v3, dialogue v4, voices) |
+| `clip-span.ts` | Session and arrangement clip start/duration, with an end-start fallback |
 | `pipelines.ts` | Progress dialogs + Live import orchestration |
 | `live-markers.ts` | Music, dialogue, and transcript cue points |
 | `clip-metadata.ts` | `EL {feature}` names and feature colors |

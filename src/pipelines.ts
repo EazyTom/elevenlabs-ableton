@@ -19,6 +19,7 @@ import {
   cloneVoiceFromAudio,
   convertVoice,
   createClient,
+  formatTranscriptText,
   createPronunciationRule,
   DEFAULT_VOICE_ID,
   DEFAULT_MODEL_ID,
@@ -37,7 +38,9 @@ import {
   type PronunciationLocator,
   type StemVariationId,
   type TranscribedWord,
+  type VoiceChangerOptions,
 } from "./elevenlabs-client.js";
+import { clipSpan } from "./clip-span.js";
 import { parseDialogueScript, validateDialogueInput } from "./dialogue.js";
 import { ensureSimplerOnPad, isDrumPadOccupied } from "./drum-io.js";
 import {
@@ -586,6 +589,7 @@ export async function pipelineVoiceChanger(
   startTime: number,
   endTime: number,
   voiceId: string,
+  options?: VoiceChangerOptions,
 ): Promise<void> {
   await withElevenLabsProgress(context, "ElevenLabs Voice Changer", async (client, update, signal) => {
     if (signal.aborted) return;
@@ -593,7 +597,7 @@ export async function pipelineVoiceChanger(
     const renderedPath = await context.resources.renderPreFxAudio(track, startTime, endTime);
     if (signal.aborted) return;
     update("Transforming voice", 55);
-    const bytes = await convertVoice(client, renderedPath, voiceId);
+    const bytes = await convertVoice(client, renderedPath, voiceId, options);
     if (signal.aborted) return;
     update("Creating take lane clip", 85);
     const takeLane = await track.createTakeLane();
@@ -601,6 +605,67 @@ export async function pipelineVoiceChanger(
     await importGeneratedAudio(context, bytes, "elevenlabs-voice-changed.mp3", takeLane, {
       startTime,
       duration: endTime - startTime,
+    });
+    update("Done", 100);
+  });
+}
+
+export async function pipelineVoiceChangerClipSlot(
+  context: ExtensionContext,
+  slot: ClipSlot<"1.0.0">,
+  voiceId: string,
+  options?: VoiceChangerOptions,
+): Promise<void> {
+  const clip = slot.clip;
+  if (!(clip instanceof AudioClip)) return;
+  const audioPath = clip.filePath;
+  if (!audioPath) return;
+
+  await withElevenLabsProgress(context, "ElevenLabs Voice Changer", async (client, update, signal) => {
+    if (signal.aborted) return;
+    update("Transforming voice", 55);
+    const bytes = await convertVoice(client, audioPath, voiceId, options);
+    if (signal.aborted) return;
+    update("Replacing clip", 85);
+    await importGeneratedAudio(context, bytes, "elevenlabs-voice-changed.mp3", slot, {
+      looping: clip.looping,
+    });
+    update("Done", 100);
+  });
+}
+
+export async function pipelineVoiceChangerClip(
+  context: ExtensionContext,
+  clip: AudioClip<"1.0.0">,
+  voiceId: string,
+  options?: VoiceChangerOptions,
+): Promise<void> {
+  const audioPath = await resolveAudioPathForClip(clip);
+  if (!audioPath) return;
+
+  const parent = clip.parent;
+  if (parent && isClipSlot(parent)) {
+    await pipelineVoiceChangerClipSlot(context, parent, voiceId, options);
+    return;
+  }
+
+  if (!parent || !isAudioTrack(parent)) return;
+  const span = clipSpan(clip);
+  if (!span) {
+    throw new Error("This clip has no usable duration.");
+  }
+
+  await withElevenLabsProgress(context, "ElevenLabs Voice Changer", async (client, update, signal) => {
+    if (signal.aborted) return;
+    update("Transforming voice", 55);
+    const bytes = await convertVoice(client, audioPath, voiceId, options);
+    if (signal.aborted) return;
+    update("Creating take lane clip", 85);
+    const takeLane = await parent.createTakeLane();
+    takeLane.name = clipNameFor("Voice", voiceId);
+    await importGeneratedAudio(context, bytes, "elevenlabs-voice-changed.mp3", takeLane, {
+      startTime: span.startTime,
+      duration: span.duration,
     });
     update("Done", 100);
   });
@@ -698,11 +763,15 @@ export async function pipelineVocalIsolationClip(
     const bytes = await isolateVocals(client, audioPath);
     if (signal.aborted) return;
     update("Creating take lane clip", 85);
+    const span = clipSpan(clip);
+    if (!span) {
+      throw new Error("This clip has no usable duration.");
+    }
     await importIsolatedVoiceToTakeLane(
       context,
       bytes,
       parent,
-      { startTime: clip.startTime, duration: clip.duration },
+      { startTime: span.startTime, duration: span.duration },
     );
     update("Done", 100);
   });
@@ -712,14 +781,17 @@ export async function pipelineTranscribe(
   context: ExtensionContext,
   audioPath: string,
   showTranscriptResult: (transcript: string) => Promise<void>,
-  options?: { addLocators?: boolean; clipStartBeat?: number },
+  options?: { addLocators?: boolean; clipStartBeat?: number; diarize?: boolean },
 ): Promise<void> {
   await withElevenLabsProgress(context, "ElevenLabs Scribe", async (client, update, signal) => {
     if (signal.aborted) return;
     update("Transcribing audio", 50);
-    const { text: transcript, words } = options?.addLocators
-      ? await transcribeWithWords(client, audioPath)
+    const diarize = options?.diarize === true;
+    const needsWords = options?.addLocators === true || diarize;
+    const { text, words } = needsWords
+      ? await transcribeWithWords(client, audioPath, { diarize })
       : { text: await transcribeAudio(client, audioPath), words: [] as TranscribedWord[] };
+    const transcript = formatTranscriptText(text, words, diarize);
     if (options?.addLocators && options.clipStartBeat !== undefined) {
       await addCuePoints(context, options.clipStartBeat, sentencesFromWords(words));
     }

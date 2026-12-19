@@ -42,8 +42,11 @@ import {
   pipelineVocalIsolationClip,
   pipelineVocalIsolationClipSlot,
   pipelineVoiceChanger,
+  pipelineVoiceChangerClip,
+  pipelineVoiceChangerClipSlot,
   withElevenLabsProgress,
 } from "./pipelines.js";
+import { clipSpan } from "./clip-span.js";
 import { isAudioTrack, isClipSlot } from "./sdk-objects.js";
 import {
   promptAlignLyrics,
@@ -59,6 +62,7 @@ import {
   promptStemSeparation,
   promptTts,
   promptAddLocators,
+  promptTranscribeOptions,
   promptVoice,
   showTranscript,
 } from "./ui.js";
@@ -76,9 +80,15 @@ function register(context: ExtensionContext, commandId: string, handler: (arg: u
   context.commands.registerCommand(commandId, handler);
 }
 
-function clipDurationMs(context: ExtensionContext, clip: AudioClip<"1.0.0">): number {
+function clipDurationMs(context: ExtensionContext, clip: AudioClip<"1.0.0">): number | null {
+  const span = clipSpan(clip);
+  if (!span) return null;
   const tempo = context.application.song.tempo;
-  return Math.max(1, Math.round((clip.duration / tempo) * 60_000));
+  return Math.max(1, Math.round((span.duration / tempo) * 60_000));
+}
+
+function requireClipSpan(clip: AudioClip<"1.0.0">) {
+  return clipSpan(clip);
 }
 
 function resolveAudioTrackForClip(clip: AudioClip<"1.0.0">): AudioTrack<"1.0.0"> | null {
@@ -102,7 +112,12 @@ async function handleMusicInpaintClip(
   const track = resolveAudioTrackForClip(clip);
   if (!track) return;
 
+  const span = requireClipSpan(clip);
   const totalDurationMs = clipDurationMs(context, clip);
+  if (!span || totalDurationMs === null) {
+    await showError(context, "This clip has no usable duration.");
+    return;
+  }
   const modal = await promptMusicInpaint(context, mode, totalDurationMs / 1000);
   if (!modal) return;
 
@@ -113,7 +128,7 @@ async function handleMusicInpaintClip(
     totalDurationMs,
     modal,
     track,
-    { startTime: clip.startTime, duration: clip.duration },
+    { startTime: span.startTime, duration: span.duration },
   );
 }
 
@@ -270,7 +285,27 @@ export function activate(activation: ActivationContext) {
         selection.time_selection_start,
         selection.time_selection_end,
         voiceModal.voiceId!,
+        voiceModal,
       );
+    });
+  });
+
+  register(context, COMMANDS.voiceChangerClipSlot, (arg) => {
+    runSafe(async () => {
+      const slot = resolveAudioClipSlot(context, arg as Handle);
+      if (!slot) return;
+      const voiceModal = await promptVoice(context);
+      if (!voiceModal) return;
+      await pipelineVoiceChangerClipSlot(context, slot, voiceModal.voiceId!, voiceModal);
+    });
+  });
+
+  register(context, COMMANDS.voiceChangerClip, (arg) => {
+    runSafe(async () => {
+      const clip = resolveHandle(context, arg as Handle, AudioClip);
+      const voiceModal = await promptVoice(context);
+      if (!voiceModal) return;
+      await pipelineVoiceChangerClip(context, clip, voiceModal.voiceId!, voiceModal);
     });
   });
 
@@ -308,7 +343,11 @@ export function activate(activation: ActivationContext) {
       const clip = resolveHandle(context, arg as Handle, AudioClip);
       const audioPath = await resolveAudioPathForClip(clip);
       if (!audioPath) return;
-      await pipelineTranscribe(context, audioPath, (t) => showTranscript(context, t));
+      const options = await promptTranscribeOptions(context, false);
+      if (!options) return;
+      await pipelineTranscribe(context, audioPath, (t) => showTranscript(context, t), {
+        diarize: options.diarize === true,
+      });
     });
   });
 
@@ -317,16 +356,17 @@ export function activate(activation: ActivationContext) {
       const selection = arg as ArrangementSelection;
       const track = getPrimaryAudioTrack(context, selection);
       if (!track) return;
-      const addLocators = await promptAddLocators(context);
-      if (addLocators === null) return;
+      const options = await promptTranscribeOptions(context, true);
+      if (!options) return;
       const audioPath = await context.resources.renderPreFxAudio(
         track,
         selection.time_selection_start,
         selection.time_selection_end,
       );
       await pipelineTranscribe(context, audioPath, (t) => showTranscript(context, t), {
-        addLocators,
+        addLocators: options.addLocators === true,
         clipStartBeat: selection.time_selection_start,
+        diarize: options.diarize === true,
       });
     });
   });
@@ -398,7 +438,12 @@ export function activate(activation: ActivationContext) {
       const clip = resolveHandle(context, arg as Handle, AudioClip);
       const audioPath = await resolveAudioPathForClip(clip);
       if (!audioPath) return;
-      await pipelineTranscribeToMidi(context, audioPath, clip.startTime, clip.duration);
+      const span = requireClipSpan(clip);
+      if (!span) {
+        await showError(context, "This clip has no usable duration.");
+        return;
+      }
+      await pipelineTranscribeToMidi(context, audioPath, span.startTime, span.duration);
     });
   });
 
@@ -430,9 +475,14 @@ export function activate(activation: ActivationContext) {
       const clip = resolveHandle(context, arg as Handle, AudioClip);
       const audioPath = await resolveAudioPathForClip(clip);
       if (!audioPath) return;
+      const span = requireClipSpan(clip);
+      if (!span) {
+        await showError(context, "This clip has no usable duration.");
+        return;
+      }
       const modal = await promptAlignLyrics(context);
       if (!modal) return;
-      await pipelineAlignToMidi(context, audioPath, modal, clip.startTime, clip.duration);
+      await pipelineAlignToMidi(context, audioPath, modal, span.startTime, span.duration);
     });
   });
 
@@ -491,9 +541,14 @@ export function activate(activation: ActivationContext) {
       const clip = resolveHandle(context, arg as Handle, AudioClip);
       const audioPath = await resolveAudioPathForClip(clip);
       if (!audioPath) return;
+      const span = requireClipSpan(clip);
+      if (!span) {
+        await showError(context, "This clip has no usable duration.");
+        return;
+      }
       const modal = await promptStemSeparation(context);
       if (!modal) return;
-      await pipelineStemSeparation(context, audioPath, modal, clip.startTime, clip.duration);
+      await pipelineStemSeparation(context, audioPath, modal, span.startTime, span.duration);
     });
   });
 
